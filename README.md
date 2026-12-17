@@ -6,7 +6,7 @@ Experimental single-player REFramework Lua script for PRAGMATA.
 
 - **Auto-Hack**: starts the game's Auto-Hack ability against the currently locked target when the game reports the target and ability are eligible. This does **not** solve the hacking-grid minigame.
 
-Auto-Hack is **off by default** and can be enabled in REFramework's **Script Generated UI**. It only activates the game's Auto-Hack ability; it does not automate the hacking minigame or invoke Overdrive.
+Auto-Hack is **off by default** and can be enabled in REFramework's **Script Generated UI**. After a successful activation, the script waits for the target's `get_CanAutoHacking()` eligibility to become false and then true before trying that same target again. This is only a proxy for the enemy's defense opening/closing; the game API's defense-state meaning has not been confirmed. It only activates the game's Auto-Hack ability; it does not automate the hacking minigame or invoke Overdrive.
 
 ## Install
 

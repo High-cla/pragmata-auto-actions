@@ -19,6 +19,7 @@ local warned = {}
 local frame = 0
 local last_hack_target = nil
 local hack_attempted_target = nil
+local hack_target_rearm_pending = nil
 local next_hack_attempt_frame = 0
 local hack_status = "Waiting for gameplay"
 
@@ -166,6 +167,7 @@ local function draw_ui()
         settings.auto_hack = value
         last_hack_target = nil
         hack_attempted_target = nil
+        hack_target_rearm_pending = nil
         next_hack_attempt_frame = 0
     end
     imgui.text("Auto-Hack: " .. hack_status)
@@ -220,6 +222,7 @@ local function update_auto_hack()
     if not settings.auto_hack then
         last_hack_target = nil
         hack_attempted_target = nil
+        hack_target_rearm_pending = nil
         next_hack_attempt_frame = 0
         hack_status = "Off"
         return
@@ -230,6 +233,7 @@ local function update_auto_hack()
     if driver == nil then
         last_hack_target = nil
         hack_attempted_target = nil
+        hack_target_rearm_pending = nil
         hack_status = "Waiting for gameplay"
         return
     end
@@ -245,6 +249,7 @@ local function update_auto_hack()
     if not is_live(target) then
         last_hack_target = nil
         hack_attempted_target = nil
+        hack_target_rearm_pending = nil
         next_hack_attempt_frame = 0
         hack_status = "Waiting for a locked hack target"
         return
@@ -252,6 +257,7 @@ local function update_auto_hack()
     if target ~= last_hack_target then
         last_hack_target = target
         hack_attempted_target = nil
+        hack_target_rearm_pending = nil
         next_hack_attempt_frame = 0
     end
 
@@ -270,33 +276,6 @@ local function update_auto_hack()
         return
     end
 
-    local can_hack_method = cached_method(
-        "puzzle:can-auto-hack",
-        "app.PuzzleBase",
-        { "get_CanAutoHacking()" }
-    )
-    if can_hack_method ~= nil then
-        local can_hack_ok, can_hack = call_method(
-            can_hack_method,
-            target,
-            "PuzzleBase.get_CanAutoHacking()"
-        )
-        if not can_hack_ok or can_hack ~= true then
-            hack_status = "Auto-Hack unavailable for this target"
-            return
-        end
-    end
-
-    local can_auto_hack_ok, can_auto_hack = read_field(
-        work_unit,
-        "_CanAutoHack",
-        "AutoHackWork._CanAutoHack"
-    )
-    if not can_auto_hack_ok or can_auto_hack ~= true then
-        hack_status = "Auto-Hack unavailable for this target"
-        return
-    end
-
     local is_running_method = cached_method(
         "hacking:is-running",
         AUTO_HACK_WORK_TYPE,
@@ -310,6 +289,47 @@ local function update_auto_hack()
     if is_running_ok and is_running == true then
         hack_attempted_target = target
         hack_status = "Auto-Hack in progress"
+        return
+    end
+
+    local can_hack_method = cached_method(
+        "puzzle:can-auto-hack",
+        "app.PuzzleBase",
+        { "get_CanAutoHacking()" }
+    )
+    if can_hack_method ~= nil then
+        local can_hack_ok, can_hack = call_method(
+            can_hack_method,
+            target,
+            "PuzzleBase.get_CanAutoHacking()"
+        )
+        if not can_hack_ok then
+            hack_status = "Auto-Hack unavailable for this target"
+            return
+        end
+        if can_hack ~= true then
+            if can_hack == false then
+                hack_target_rearm_pending = target
+                hack_status = "Target Auto-Hack eligibility is false; waiting for it to return"
+            else
+                hack_status = "Auto-Hack unavailable for this target"
+            end
+            return
+        end
+        if hack_target_rearm_pending == target then
+            hack_attempted_target = nil
+            hack_target_rearm_pending = nil
+            next_hack_attempt_frame = 0
+        end
+    end
+
+    local can_auto_hack_ok, can_auto_hack = read_field(
+        work_unit,
+        "_CanAutoHack",
+        "AutoHackWork._CanAutoHack"
+    )
+    if not can_auto_hack_ok or can_auto_hack ~= true then
+        hack_status = "Auto-Hack unavailable for this target"
         return
     end
 
